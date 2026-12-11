@@ -1,0 +1,341 @@
+WashU Medicine
+
+12/10/2026
+
+# ----------------------------------------------------------------------------
+# Weighted gene co-expression analysis to isolate module-trait relationship
+# ----------------------------------------------------------------------------
+## Install necessary libraries and data preprocessing
+library(WGCNA)
+library(tidyverse)
+library(dplyr)
+library(compositions)
+# Import data
+data_1 <- read.csv("/Users/....../.._pipeline.csv",header=TRUE,na.strings = "NA")
+#change the column name to rowname
+data_1 <- data_1 %>%
+column_to_rownames(var = 'OTU')
+## change column to row and trun absoulte abundance values into relative abundance values
+data_1 <- t(data_1)
+otu.relative <- data_1 / rowSums(data_1)
+data_1 <- otu.relative
+data <- data_1
+## Chose the individuals with over 0.0001 relative abundance value
+data <- data[,colSums(data) > 0.0001]
+# Normalize data using centered log ratio
+clr_data <- clr(data)
+data <- clr_data
+# Save the normalized data file
+write.table(clr_data, file = "/Users/..../coexpressionclr.txt", sep="\t")
+## Start and visualizing data
+datExpr0 = as.data.frame(OTUs);
+names(datExpr0) = names(OTUs);
+## Check Data for excessive missingness:
+gsg = goodSamplesGenes(datExpr0[-1], verbose = 3);
+gsg$allOK
+## Cluster the samples to see if there are any obvious outliers
+sampleTree = hclust(dist(datExpr0), method = "average");
+sizeGrWindow(12,9)
+par(cex = 0.6);
+par(mar = c(0,4,2,0))
+plot(sampleTree, main = "Sample clustering to detect outliers", sub="", xlab="", cex.lab = 1.5,
+cex.axis = 1.5, cex.main = 2)
+datExpr <- datExpr0
+## Import metadata
+traitData = read.csv("/Users/..../Metadata_PepperM.csv",header=TRUE,na.strings = "NA")
+## change column to row
+datTraits <- traitData %>%
+column_to_rownames(var = 'Sample.id')
+## Only chose the columns with the trait values \
+1
+
+datTraits <- datTraits[,c(5:10)]
+## Form a data frame analogous to expression data (relative abundances of OTUs)
+## Note: used datExpr0 rather than datExpr because we did not have to ditch any samples above:
+OTUSamples = rownames(datExpr);
+traitRows = match(OTUSamples, traitData$sample_ID);
+## Visualize how Environmental traits relate to clustered samples
+## Again, used datExpr0 for this because we did not need to do certain above steps
+## Can use any of the datTraits for this step
+## Re-cluster samples:
+sampleTree2 = hclust(dist(datExpr), method = "average")
+## Convert traits to a color representation: white means low, red means high, grey means missing
+,→ entry:
+traitColors = numbers2colors(datTraits[,c(1:3)], signed = FALSE);
+plotDendroAndColors(sampleTree2, traitColors,
+
+groupLabels = names(datTraits[,c(1:3)]),
+main = "Sample dendrogram and trait heatmap")
+
+## Save
+save(datExpr, datTraits, file = "/Users/..../GA-dataInput.RData")
+## Start of network analysis
+## The following setting is important, do not omit.
+options(stringsAsFactors = FALSE);
+## Allows multi-threading within WGCNA. This helps speed up certain calculations.
+## At present this call is necessary for the code to work.
+## Any error here may be ignored but you may want to update WGCNA if you see one
+## Load the data saved in the first part
+lnames = load(file = "/Users/..../GA-dataInput.RData");
+lnames
+## Choosing soft-thresholding power: analysis of network topology
+## Choose a set of soft-thresholding powers:
+powers = c(c(1:10), seq(from = 1, to=30, by=1))
+## Call the network topology analysis function:
+## Note: using a signed network because it preserves the sign of the connection
+sft = pickSoftThreshold(datExpr, powerVector = powers, verbose = 5, networkType = "signed")
+## Plot the results:
+sizeGrWindow(9, 5)
+par(mfrow = c(1,2));
+cex1 = 0.8;
+## Scale-free topology fit index as a function of the soft-thresholding power:
+plot(sft$fitIndices[,1], -sign(sft$fitIndices[,3])*sft$fitIndices[,2],
+xlab="Soft Threshold (power)",ylab="Scale Free Topology Model Fit,signed R^2",type="n",
+main = paste("Scale independence"));
+text(sft$fitIndices[,1], -sign(sft$fitIndices[,3])*sft$fitIndices[,2],
+labels=powers,cex=cex1,col="red")
+## This line corresponds to using an R^2 cut-off of h:
+abline(h=0.8,col="red")
+## Mean connectivity as a function of the soft-thresholding power:
+plot(sft$fitIndices[,1], sft$fitIndices[,5],
+xlab="Soft Threshold (power)",ylab="Mean Connectivity", type="n",
+main = paste("Mean connectivity"))
+text(sft$fitIndices[,1], sft$fitIndices[,5], labels=powers, cex=cex1,col="red")
+## Calculate the adjacencies, using the soft thresholding power of ___:
+## Note: Have to specify signed network again:
+softPower = 27;
+adjacency = adjacency(datExpr, power = softPower, type = "signed");
+## Transform adjacency into Topological Overlap Matrix and calculate corresponding dissimilarity:
+## Note: The TOM you calculate shows the topological similarity of nodes
+## This will minimize effects of noise and spurious associations:
+## Turn adjacency into topological overlap:
+## Note: Have to specify signed network again:
+2
+
+TOM = TOMsimilarity(adjacency, TOMType = "signed");
+dissTOM = 1-TOM
+## Create a dendogram using a hierarchical clustering tree
+## Call the hierarchical clustering function
+TaxaTree = hclust(as.dist(dissTOM), method = "average");
+## Plot the resulting clustering tree (dendrogram)
+sizeGrWindow(12,9)
+plot(TaxaTree, xlab="", sub="", main = "Taxa clustering on TOM-based dissimilarity",
+labels = FALSE, hang = 0.04);
+## You have to decide the optimal module size for your system
+minModuleSize = 10
+dynamicMods = cutreeDynamic(dendro = TaxaTree, distM = dissTOM,
+deepSplit = 2, pamRespectsDendro = FALSE,
+minClusterSize = minModuleSize);
+
+table(dynamicMods)
+# Create a vector of labels in the desired format
+# Rest of the code for plotting remains the same
+# Convert labels to colors
+## Convert numeric lables into colors
+dynamicColors = labels2colors(dynamicMods)
+table(dynamicColors)
+## Plot the dendrogram with module colors underneath
+sizeGrWindow(8,6)
+plotDendroAndColors(TaxaTree, dynamicColors, "Dynamic Tree Cut",
+dendroLabels = FALSE, hang = 0.03,
+addGuide = TRUE, guideHang = 0.05,
+main = "OTU dendrogram and module colors")
+
+## Quantify co-expression similarity of the entire modules using eigengenes
+## Note: An eigengene is 1st principal component of a module expression matrix
+## Calculate eigengenes
+MEList = moduleEigengenes(datExpr, colors = dynamicColors)
+MEs = MEList$eigengenes
+## Calculate dissimilarity of module eigengenes
+MEDiss = 1-cor(MEs);
+## Cluster module eigengenes
+METree = hclust(as.dist(MEDiss), method = "average");
+## Plot the result
+sizeGrWindow(7, 6)
+plot(METree, main = "Clustering of module eigengenes",
+xlab = "", sub = "")
+## Chose a height cut of 0.30, corresponding to a similarity of 0.70 to merge--so nothing got
+,→ merged
+MEDissThres = 0.3
+## Plot the cut line into the dendrogram
+abline(h=MEDissThres, col = "red")
+## Call an automatic merging function
+merge = mergeCloseModules(datExpr, dynamicColors, cutHeight = MEDissThres, verbose = 3)
+## The merged module colors
+mergedColors = merge$colors;
+## Eigengenes of the new merged modules:
+mergedMEs = merge$newMEs;
+## If you had combined different modules then that would show in this plot:
+sizeGrWindow(12, 9)
+plotDendroAndColors(TaxaTree, cbind(dynamicColors, mergedColors),
+c("Dynamic Tree Cut", "Merged dynamic"),
+dendroLabels = FALSE, hang = 0.03,
+addGuide = TRUE, guideHang = 0.05)
+
+## Rename to moduleColors
+moduleColors = mergedColors
+
+3
+
+## Construct numerical labels corresponding to the colors
+colorOrder = c("grey", standardColors(50));
+moduleLabels = match(moduleColors, colorOrder)-1;
+MEs = mergedMEs;
+## Save module colors and labels for use in subsequent parts
+save(MEs, moduleLabels, moduleColors, TaxaTree, file = "/Users/..../GA-stepByStep.RData")
+## Identify modules that are significantly associated with the measured Environmental traits:
+## You already have summary profiles for each module (eigengenes)
+## First, define numbers of OTUs and samples
+nTaxa = ncol(datExpr);
+nSamples = nrow(datExpr);
+## Recalculate MEs (module eigengenes) with color labels
+MEs0 = moduleEigengenes(datExpr, moduleColors)$eigengenes
+MEs = orderMEs(MEs0)
+moduleTraitCor = cor(MEs, datTraits, use = "p");
+moduleTraitPvalue = corPvalueStudent(moduleTraitCor, nSamples);
+## Now visualize it:
+sizeGrWindow(10,6)
+## Will display correlations and their p-values
+textMatrix = paste(signif(moduleTraitCor, 2), "\n(",
+
+signif(moduleTraitPvalue, 1), ")", sep = "");
+
+dim(textMatrix) = dim(moduleTraitCor)
+par(mar = c(6, 8.5, 3, 3));
+## Display the correlation values within a heatmap plot
+# Generate serial number labels for modules
+moduleLabels <- paste("Module _", seq_along(MEs), sep = "")
+# Create the heatmap with moduleLabels as yLabels
+labeledHeatmap(Matrix = moduleTraitCor,
+xLabels = names(datTraits),
+yLabels = moduleLabels, # Use moduleLabels instead of names(MEs)
+ySymbols = names(MEs),
+colorLabels = FALSE,
+colors = blueWhiteRed(50),
+textMatrix = textMatrix,
+setStdMargins = FALSE,
+cex.text = 0.5,
+zlim = c(-1, 1),
+main = paste("Module-trait relationships"))
+
+## Each row corresponds to a module eigengene, column to an Environmental trait.
+## Table is color-coded by correlation according to the color legend.
+##################################################################################
+## This section quantifies associations of individual taxa with our trait of interest
+## Have to look at previous step to figure out what color modules correlate significantly
+## Define variable we are interested in from datTrait
+NH4.N = as.data.frame(datTraits$NH4.N)
+names(NH4.N) = "NH4.N"
+modNames = substring(names(MEs), 3)
+TaxaModuleMembership = as.data.frame(cor(datExpr, MEs, use = "p"));
+MMPvalue = as.data.frame(corPvalueStudent(as.matrix(TaxaModuleMembership), nSamples));
+names(TaxaModuleMembership) = paste("MM", modNames, sep="");
+names(MMPvalue) = paste("p.MM", modNames, sep="");
+TaxaTraitSignificance = as.data.frame(cor(datExpr, NH4.N, use = "p"));
+GSPvalue = as.data.frame(corPvalueStudent(as.matrix(TaxaTraitSignificance), nSamples));
+names(TaxaTraitSignificance) = paste("GS.", names(NH4.N), sep="");
+names(GSPvalue) = paste("p.GS.", names(NH4.N), sep="");
+module = "turquoise"
+column = match(module, modNames);
+moduleTaxa = moduleColors==module;
+sizeGrWindow(7, 7);
+
+4
+
+par(mfrow = c(1,1));
+verboseScatterplot(abs(TaxaModuleMembership[moduleTaxa, column]),
+abs(TaxaTraitSignificance[moduleTaxa, 1]),
+xlab = paste("Module Membership in", module, "module"),
+ylab = "Taxa significance for Control",
+main = paste("Module membership vs. Taxa significance\n"),
+cex.main = 1.2, cex.lab = 1.2, cex.axis = 1.2, col = module)
+
+## Merge the statistical info from previous section
+names(datExpr)
+#names(datExpr0)[moduleColors=="red"]
+names(datExpr)[moduleColors=="Turquoise"]
+## Need to figure out proper file for TaxaAnnotation
+annot = read.csv("/Users/.../otu_.....csv",header=TRUE);
+dim(annot)
+names(annot)
+## to clean probe and get rid of the 'X' from the names
+# Clean probes
+probes <- gsub("^X", "", names(datExpr))
+# Ensure annotation IDs are character
+annot_ids <- as.character(annot$Feature.ID)
+# Match probes to annotation
+probes2annot <- match(probes, annot_ids)
+# Number of probes without annotation (should be 0 now)
+sum(is.na(probes2annot))
+TaxaInfo0 = data.frame(Taxon = probes,
+
+TaxaSymbol = annot$Feature.ID[probes2annot],
+LinkID = annot$Taxon[probes2annot],
+moduleColor = moduleColors,
+TaxaTraitSignificance,
+GSPvalue)
+
+##Order modules by their significance for weight
+modOrder = order(-abs(cor(MEs, NH4.N, use = "p")));
+##Add module membership information in the chosen order
+for (mod in 1:ncol(TaxaModuleMembership))
+{
+oldNames = names(TaxaInfo0)
+TaxaInfo0 = data.frame(TaxaInfo0, TaxaModuleMembership[, modOrder[mod]],
+
+MMPvalue[, modOrder[mod]]);
+
+names(TaxaInfo0) = c(oldNames, paste("MM.", modNames[modOrder[mod]], sep=""),
+paste("p.MM.", modNames[modOrder[mod]], sep=""))
+
+}
+##Order the OTUs in the geneInfo variable first by module color, then by geneTraitSignificance
+TaxaOrder = order(TaxaInfo0$moduleColor, -abs(TaxaInfo0$GS.NH4.N));
+TaxaInfo = TaxaInfo0[TaxaOrder, ]
+##Write file
+write.csv(TaxaInfo, file = "/..../Taxa_info_....csv")
+# ----------------------------------------------------------------------------
+# Keystone species identification via co-occurence network analysis
+# ----------------------------------------------------------------------------
+
+## Get necessary libraries
+library(Rcpp)
+library(RcppArmadillo)
+library(igraph)
+library(qgraph)
+library(vegan)
+
+5
+
+library(MCL)
+library(permute)
+library(lattice)
+library(tidyverse)
+library(dplyr)
+library(RCy3)
+## Import data
+data_1 <- read.csv("/Users/sarobidas/Desktop/OTU_turquoise.csv",header=TRUE,na.strings = "NA")
+# Convert column to row
+data <- data_1 %>%
+column_to_rownames(var = 'OTU')
+# Transpose data and calculate relative abundance values from the absolute abundance values
+data <- t(data)
+data <- data[,colSums(data) > 0.1]
+# Calculate the correlation values
+cor.matrix <- cor(data, method = "pearson")
+# Convert correlation matrix to binary adjacency matrix
+cor.cutoff <- 0.01
+cor.adj <- ifelse(abs(cor.matrix) >= cor.cutoff, 1, 0)
+# Construct microbiome network from adjacency matrix
+cor.net <- graph.adjacency(cor.adj,
+
+mode = "undirected",
+diag = FALSE)
+
+# Open installed cytoscape and connect cytoscape with R
+cytoscapePing()
+# Get the edge and node list and generate network in cytoscape
+# Edit the network in cytoscape
+edge <- get.edgelist(cor.net)
+ig <- igraph::make_graph(edge)
+createNetworkFromIgraph(ig)
