@@ -41,7 +41,7 @@ forward into a co-occurrence network.
 | [`report/`](report/) | Analysis report and output figures |
 | [`code/`](code/) | Analysis scripts |
 | [`code/R_file.R`](code/R_file.R) | Raw R script containing the full workflow |
-| [`code/WashU_medicine_code.pdf`](code/WashU_medicine_code.pdf) | Rendered PDF of the R script, for reading without an editor |
+| [`code/WashU_medicine_code.pdf`](code/Network_analysis_soil_microbiome.pdf) | Rendered PDF of the R script, for reading without an editor |
 
 ```
 .
@@ -49,7 +49,7 @@ forward into a co-occurrence network.
 ├── report/
 └── code/
     ├── R_file.R
-    └── WashU_medicine_code.pdf
+    └── Network_analysis_soil_microbiome.pdf
 ```
 
 ## Requirements
@@ -147,4 +147,13 @@ Build an undirected, unweighted graph from the adjacency matrix with
 **Step 6. Export for visualization.**
 Pass the graph to Cytoscape with `createNetworkFromIgraph()` for layout and
 visual inspection.
+
+## Input Data
+
+Input data are not included in this repository. File paths in the script are
+placeholders and should be replaced with local paths. The workflow expects:
+
+- An OTU count table with taxa as rows and samples as columns, with an `OTU` identifier column
+- A sample metadata file keyed on sample ID, containing the environmental variables
+- A taxonomy annotation file mapping feature IDs to taxonomic assignments
 
