@@ -41,7 +41,7 @@ forward into a co-occurrence network.
 | [`report/`](report/) | Analysis report and output figures |
 | [`code/`](code/) | Analysis scripts |
 | [`code/R_file.R`](code/R_file.R) | Raw R script containing the full workflow |
-| [`code/WashU_medicine_code.pdf`](code/Network_analysis_soil_microbiome.pdf) | Rendered PDF of the R script, for reading without an editor |
+| [`code/Network_analysis_soil_microbiome.pdf`](code/Network_analysis_soil_microbiome.pdf) | Rendered PDF of the R script, for reading without an editor |
 
 ```
 .
